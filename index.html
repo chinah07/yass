@@ -1,1 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Pronunciation Checker (US Accent)</title>
+    <style>
+        :root {
+            --primary: #4a6fa5;
+            --success: #2ec4b6;
+            --danger: #e71d36;
+            --dark: #011627;
+            --light: #f6f8fa;
+        }
 
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 30px;
+        }
+
+        .filter-section {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        select {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        select:focus {
+            border-color: var(--primary);
+        }
+
+        .sentence-box {
+            background: #edf2f7;
+            padding: 20px;
+            border-radius: 12px;
+            min-height: 80px;
+            font-size: 20px;
+            font-weight: 500;
+            line-height: 1.6;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--primary);
+        }
+
+        .control-btns {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-next { background-color: #e2e8f0; color: var(--dark); }
+        .btn-next:hover { background-color: #cbd5e1; }
+
+        .btn-mic {
+            background-color: var(--primary);
+            color: white;
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-mic:hover { opacity: 0.9; }
+        .btn-mic.recording {
+            background-color: var(--danger);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .result-section {
+            border-top: 2px solid #edf2f7;
+            padding-top: 20px;
+            display: none;
+        }
+
+        .score-badge {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .feedback-text {
+            font-size: 18px;
+            line-height: 1.8;
+            padding: 15px;
+            background: #f8fafc;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .correct { color: var(--success); font-weight: 600; }
+        .incorrect { color: var(--danger); font-weight: 600; text-decoration: line-through; }
+        .missing { color: #718096; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>AI Pronunciation Coach 🇺🇸</h1>
+
+    <div class="filter-section">
+        <select id="levelSelect">
+            <option value="A1">Cấp độ: A1 (Cơ bản)</option>
+            <option value="A2">Cấp độ: A2 (Sơ cấp)</option>
+            <option value="B1">Cấp độ: B1 (Trung cấp)</option>
+            <option value="B2">Cấp độ: B2 (Thành thạo)</option>
+        </select>
+        <select id="topicSelect">
+            <option value="all">Tất cả chủ đề</option>
+            <option value="life">Đời sống giao tiếp</option>
+            <option value="quotes">Quotes động lực</option>
+            <option value="lyrics">Lời bài hát Hot</option>
+        </select>
+    </div>
+
+    <div class="sentence-box" id="targetSentence">Loading...</div>
+
+    <div class="control-btns">
+        <button class="btn-next" id="btnRandom">Đổi câu khác 🔄</button>
+        <button class="btn-mic" id="btnMic"><span>Nhấn để nói</span> 🎙️</button>
+    </div>
+
+    <div class="result-section" id="resultSection">
+        <div class="score-badge" id="scoreDisplay">Điểm số: 0%</div>
+        <h3>Phân tích chi tiết lỗi sai:</h3>
+        <div class="feedback-text" id="feedbackDisplay"></div>
+    </div>
+</div>
+
+<script>
+    // Kho dữ liệu câu mẫu phân theo Cấp độ và Chủ đề
+    const database = [
+        // A1
+        { text: "How is it going?", level: "A1", topic: "life" },
+        { text: "Long time no see.", level: "A1", topic: "life" },
+        { text: "Believe in yourself.", level: "A1", topic: "quotes" },
+        { text: "Love yourself first.", level: "A1", topic: "quotes" },
+        { text: "I want it that way.", level: "A1", topic: "lyrics" },
+        { text: "Let it be.", level: "A1", topic: "lyrics" },
+
+        // A2
+        { text: "Could you pass me the salt, please?", level: "A2", topic: "life" },
+        { text: "I am having a wonderful time here.", level: "A2", topic: "life" },
+        { text: "Never put off till tomorrow what you can do today.", level: "A2", topic: "quotes" },
+        { text: "Yesterday is history, tomorrow is a mystery.", level: "A2", topic: "quotes" },
+        { text: "Cause you stars are shining bright.", level: "A2", topic: "lyrics" },
+        { text: "You belong with me.", level: "A2", topic: "lyrics" },
+
+        // B1
+        { text: "To be honest, I didn't expect things to turn out this way.", level: "B1", topic: "life" },
+        { text: "Could you please speak a little slower so I can catch up?", level: "B1", topic: "life" },
+        { text: "The only way to do great work is to love what you do.", level: "B1", topic: "quotes" },
+        { text: "Success is not final, failure is not fatal.", level: "B1", topic: "quotes" },
+        { text: "We found love in a hopeless place.", level: "B1", topic: "lyrics" },
+        { text: "I'm titanium, you shoot me down but I won't fall.", level: "B1", topic: "lyrics" },
+
+        // B2
+        { text: "I'd reckon we should take environmental constraints into consideration.", level: "B2", topic: "life" },
+        { text: "Spontaneity is the spice of life, but planning keeps us grounded.", level: "B2", topic: "life" },
+        { text: "What doesn't kill us makes us stronger.", level: "B2", topic: "quotes" },
+        { text: "In the middle of difficulty lies opportunity.", level: "B2", topic: "quotes" },
+        { text: "Look at the stars, look how they shine for you.", level: "B2", topic: "lyrics" },
+        { text: "You only get one shot, do not miss your chance to blow.", level: "B2", topic: "lyrics" }
+    ];
+
+    let currentSentence = "";
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isRecording = false;
+
+    // Khởi tạo Speech Recognition thiết lập chuẩn Anh-Mỹ (en-US)
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US'; // Ép trình duyệt nhận diện giọng chuẩn US
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+            isRecording = true;
+            document.getElementById('btnMic').classList.add('recording');
+            document.getElementById('btnMic').innerHTML = '<span>Đang lắng nghe... Nói đi bạn!</span> 🛑';
+        };
+
+        recognition.onend = () => {
+            isRecording = false;
+            document.getElementById('btnMic').classList.remove('recording');
+            document.getElementById('btnMic').innerHTML = '<span>Nhấn để nói</span> 🎙️';
+        };
+
+        recognition.onresult = (event) => {
+            const speechResult = event.results[0][0].transcript;
+            analyzePronunciation(currentSentence, speechResult);
+        };
+
+        recognition.onerror = (event) => {
+            alert("Có lỗi xảy ra khi nhận diện: " + event.error);
+        };
+    } else {
+        alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng dùng Google Chrome!");
+    }
+
+    // Hàm lấy câu ngẫu nhiên theo bộ lọc
+    function loadNewSentence() {
+        const lv = document.getElementById('levelSelect').value;
+        const tp = document.getElementById('topicSelect').value;
+
+        let filtered = database.filter(item => item.level === lv);
+        if (tp !== 'all') {
+            filtered = filtered.filter(item => item.topic === tp);
+        }
+
+        if(filtered.length === 0) {
+            document.getElementById('targetSentence').innerText = "Không tìm thấy câu phù hợp. Thử đổi bộ lọc nhé!";
+            currentSentence = "";
+            return;
+        }
+
+        const randomItem = filtered[Math.floor(Math.random() * filtered.length)];
+        currentSentence = randomItem.text;
+        document.getElementById('targetSentence').innerText = currentSentence;
+        document.getElementById('resultSection').style.display = 'none';
+    }
+
+    // Thuật toán so sánh chuỗi và chỉ ra lỗi sai chi tiết từng từ
+    function analyzePronunciation(target, spoken) {
+        // Chuẩn hóa chuỗi: xóa dấu câu, chuyển chữ thường, tách thành mảng từ
+        const cleanWords = str => str.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"").split(/\s+/).filter(w => w);
+        
+        const targetWords = cleanWords(target);
+        const spokenWords = cleanWords(spoken);
+
+        let feedbackHTML = "";
+        let correctCount = 0;
+        let spokenIndex = 0;
+
+        // So sánh tuần tự từng từ của câu gốc với từ người dùng đọc
+        targetWords.forEach((word) => {
+            // Tìm xem từ này có xuất hiện gần vị trí đang xét của người đọc không
+            let foundIndex = -1;
+            for(let i = spokenIndex; i < Math.min(spokenIndex + 3, spokenWords.length); i++) {
+                if(spokenWords[i] === word) {
+                    foundIndex = i;
+                    break;
+                }
+            }
+
+            if (foundIndex !== -1) {
+                // Đọc đúng từ
+                feedbackHTML += `<span class="correct">${word}</span> `;
+                correctCount++;
+                spokenIndex = foundIndex + 1; // Dịch con trỏ kiểm tra sang từ tiếp theo
+            } else {
+                // Đọc sai hoặc bỏ lỡ từ
+                if (spokenWords[spokenIndex] && spokenIndex < spokenWords.length) {
+                    feedbackHTML += `<span class="incorrect" title="Bạn đọc thành: ${spokenWords[spokenIndex]}">${word}</span> `;
+                    spokenIndex++;
+                } else {
+                    feedbackHTML += `<span class="missing">${word}</span> `;
+                }
+            }
+        });
+
+        // Tính điểm phần trăm chính xác
+        const score = Math.round((correctCount / targetWords.length) * 100);
+
+        // Hiển thị kết quả lên giao diện
+        document.getElementById('scoreDisplay').innerText = `Điểm số chính xác: ${score}%`;
+        if (score >= 80) document.getElementById('scoreDisplay').style.color = 'var(--success)';
+        else if (score >= 50) document.getElementById('scoreDisplay').style.color = 'var(--primary)';
+        else document.getElementById('scoreDisplay').style.color = 'var(--danger)';
+
+        // Thêm chú thích văn bản nhận diện thực tế
+        feedbackHTML += `<br><br><small style="color:#718096"><b>Máy nghe được:</b> "${spoken}"</small>`;
+        
+        document.getElementById('feedbackDisplay').innerHTML = feedbackHTML;
+        document.getElementById('resultSection').style.display = 'block';
+    }
+
+    // Sự kiện nút bấm
+    document.getElementById('btnMic').addEventListener('click', () => {
+        if (!currentSentence) return alert("Vui lòng chọn câu trước khi nói!");
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            recognition.start();
+        }
+    });
+
+    document.getElementById('btnRandom').addEventListener('click', loadNewSentence);
+    document.getElementById('levelSelect').addEventListener('change', loadNewSentence);
+    document.getElementById('topicSelect').addEventListener('change', loadNewSentence);
+
+    // Khởi chạy câu đầu tiên khi load trang
+    window.onload = loadNewSentence;
+</script>
+
+</body>
+</html>
